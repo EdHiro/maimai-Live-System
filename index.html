@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>maimai · 现场导播</title>
+<link rel="stylesheet" href="broadcast.css?v=20261214-4">
+<body><main>
+<div class="broadcast" aria-label="转播画面">
+  <header class="headline gold">
+    <div class="brand"><span aria-label="King of Performai 8th"></span></div>
+    <div class="headline-title"><b id="showName"></b><small id="credit"></small></div>
+    <div class="welcome"><strong id="greeting"></strong></div>
+    <div id="channel"></div>
+    <div class="jst">日本时间<time id="japan"></time></div>
+  </header>
+  <section class="screen gold" data-layout="beside">
+    <div id="empty" class="empty" aria-label="静态机台预览"></div>
+    <video id="video" hidden playsinline></video>
+    <div class="overlay">
+      <section class="plate timer gold">
+        <div class="pair"><span id="timeLabel"></span><b id="sessionName"></b></div>
+        <strong id="remaining"></strong>
+        <progress id="progress" max="1" value="0"></progress>
+        <div class="pair"><b id="roundLabel"></b><span id="timeHint"></span></div>
+      </section>
+      <section class="plate gold" id="setlist" aria-label="本场曲目"></section>
+      <section class="plate gold summary">
+        <div class="pair"><span id="totalLabel"></span><b id="completed"></b></div>
+        <strong id="totalScore"></strong>
+        <div class="pair"><span id="rankLabel"></span><span id="rankHint"></span></div>
+        <div id="ranking"></div><div id="distribution" hidden></div>
+      </section>
+    </div>
+    <canvas id="touchLayer" hidden aria-hidden="true"></canvas>
+    <canvas id="regionLayer" hidden aria-hidden="true"></canvas>
+  </section>
+  <aside>
+    <section class="song gold">
+      <div id="jacket" class="art"></div>
+      <div class="metadata">
+        <strong id="title"></strong><span id="artist"></span>
+        <div class="tags"><b id="edition">でらっくす</b><b id="difficulty"></b><b id="rating"></b></div>
+      </div>
+    </section>
+    <section class="achievement gold" title="剩余音符全部满分时的达成率">
+      <strong id="ceiling">—</strong>
+      <div class="pair"><span>本把掉分 <b id="count">0</b> 次</span><span>绝赞落 <b id="breakLoss">0</b> 个</span></div>
+    </section>
+    <section class="gold history">
+      <div id="comments" aria-label="直播留言"></div>
+      <div id="lossFeed" hidden><h2>失分回放</h2><div id="events"></div></div>
+    </section>
+  </aside>
+  <section class="panel ribbon gold" aria-label="实时谱面">
+    <div class="cap"><small>BPM</small><strong id="tempo">—</strong><small id="measure">曲目进度</small></div>
+    <canvas id="timeline" aria-label="横向音符时间轴，点击失分标记回放"></canvas>
+    <div class="cap tail"><small>剩余绝赞</small><strong id="breaks">0</strong></div>
+  </section>
+  <footer class="gold"><div id="ticker"></div></footer>
+  <div class="watermark" aria-hidden="true">KoP</div>
+</div>
+<div class="console">
+<section class="toolbar"><h1>maimai <span>现场导播</span></h1><nav><label class="file">载入录像<input id="movie" type="file" accept="video/*"></label><label class="file">载入谱面<input id="chart" type="file" accept=".txt,.json,text/plain,application/json"></label><label class="file">载入判定<input id="results" type="file" accept=".json,application/json"></label><select id="level" aria-label="谱面难度" hidden></select><button id="air">播出视图</button></nav></section>
+<nav class="transport"><button id="play">播放</button><input id="seek" type="range" min="0" max="24" step=".001" value="0" aria-label="视频进度"><output id="clock"></output>
+<select id="previewSize" aria-label="导播预览大小"><option value="fit">适应窗口</option><option value="width">铺满宽度</option></select>
+<select id="videoLayout" aria-label="视频和左侧信息卡的布局"><option value="beside">视频与信息并排</option><option value="overlay">信息叠加在视频上</option><option value="clean">隐藏左侧信息</option></select></nav>
+<nav><label>谱面零点位于视频第 <input id="offset" type="number" value="0" step=".001"> 秒</label><button id="align">将当前帧设为零点</button>
+<button id="countListen">监听倒数拍</button><label>拍数 <input id="beatCount" type="number" min="0" max="16" step="1"></label>
+<label>BPM <input id="beatBpm" type="number" min="30" max="480" step="any"></label>
+<button id="firstClick">当前帧是第一拍</button><label><input type="checkbox" id="armAfterCount" checked> 倒拍同步后自动识别</label><output id="beatState" role="status"></output></nav>
+
+<div class="stats">
+  <span id="mode"></span><span>最近失分</span><strong id="latest">—</strong>
+  <span class="fast">FAST <b id="fastTotal">0</b></span><span class="late">LATE <b id="lateTotal">0</b></span>
+  <span>已得 <b id="earned">—</b></span><span id="scoreBasis"></span><span id="coverage"></span>
+  <button id="swapFeed">查看失分</button>
+</div>
+<details class="tools" id="design"><summary>转播内容与样式</summary>
+<div class="fields">
+<label>节目标题<input id="editName" maxlength="60"></label>
+<label>转播信息<input id="editChannel" maxlength="50"></label>
+<label>欢迎语（留空隐藏）<input id="editWelcome" maxlength="60"></label>
+<label>底栏公告（每行一条）<textarea rows="4" id="editNews"></textarea></label>
+<label>直播留言（每行「昵称 空格 内容」，留空显示失分）<textarea rows="4" id="editChat"></textarea></label>
+<label>排行榜（最多五行，每行「选手 空格 分数」）<textarea rows="4" id="editRanks"></textarea></label>
+</div>
+<nav>
+<label class="file">当前曲目封面<input id="coverFile" type="file" accept="image/*"></label>
+<label>本 PC 时长（分钟） <input type="number" id="minutes" min="1" max="180" value="12"></label>
+<button id="pcStart">从当前帧开始 PC</button><button id="pcStop">使用单曲计时</button>
+<button id="recordSong">记录本曲已得成绩</button><button id="clearSet">清空本场记录</button>
+</nav>
+<output id="showStatus">预览中的曲单、榜单和留言均为示例。载入谱面或视频后使用本场数据，内容编辑仅在当前页面生效。</output>
+</details>
+<details id="review" class="tools"><summary>判定复核 <span id="reviewCount"></span></summary>
+<div id="gradeCounts"></div>
+<nav><button id="reviewNow">定位当前音符</button>
+<select id="reviewFilter" aria-label="筛选音符"><option value="all">全部音符</option><option value="loss" selected>已失分</option><option value="missing">到时未判定的 BREAK</option><option value="gold">BREAK 金色待区分</option><option value="default">默认满分</option><option value="estimated">全部估算</option><option value="direction">方向估算</option><option value="break">BREAK</option></select>
+<button id="prevNote" aria-label="上一个音符">‹</button><select id="reviewNote" aria-label="选择音符"></select><button id="nextNote" aria-label="下一个音符">›</button>
+<button id="jumpNote">跳到音符</button></nav>
+<nav id="editControls">
+<label>等级 <select id="editGrade"></select></label>
+<label>方向 <select id="editTiming"><option value="">未知</option><option>FAST</option><option>LATE</option></select></label>
+<label id="tierLabel" hidden>BREAK 细档 <select id="editTier"></select></label>
+<button id="saveNote">应用修正</button><button id="eraseNote">撤销判定</button>
+</nav>
+<output id="editStatus" role="status"></output>
+<div id="pendingEvents"></div></details>
+<details id="vision" class="tools"><summary>视频源与画面识别</summary>
+<nav><label class="file">导入音频曲库<input id="musicLibrary" type="file" webkitdirectory multiple></label>
+<button id="listen">开始自动匹配</button><select id="pickMusicLevel" aria-label="确认谱面类型与难度" hidden></select><output id="musicStatus">每首歌一个目录，放入 maidata.txt 和对应的 track 音频。</output></nav>
+<nav><button id="compareChart">对照实拍谱面</button><output id="compareStatus">载入谱面并对齐零点后可核对类型与难度。自动匹配时会对照候选谱面。</output></nav>
+<nav><button id="share">采集直播标签页</button><button id="freeze">定格校准帧</button><button id="arm">开始识别</button><button id="round">新一局</button><button id="exportEvents">导出失分判定</button></nav>
+<nav><label><input type="checkbox" id="autoField" checked> 自动识别判定和音符</label>
+<label>画面类型 <select id="fieldMode"><option value="auto">自动识别</option><option value="direct">内录（支持隐藏判定线）</option><option value="camera">机台外拍</option><option value="pov">第一人称（动态跟踪）</option></select></label>
+<button id="findField">重新定位游戏区域</button>
+<label>键位旋转 <input type="number" id="fieldRotation" min="-180" max="180" step="1" value="0"> °</label>
+<label id="lampControl">外拍灯光半径 <input type="number" id="fieldRadius" min="75" max="175" step="1" placeholder="自动"> %</label></nav>
+<nav><label><input type="checkbox" id="slideHidden"> 视频源隐藏 SLIDE 判定</label>
+<span>蓝环 FAST · 红环 LATE · 空白待区分 CP / MISS</span></nav>
+<output id="slideStatus"></output>
+<output id="fieldStatus">播放时自动定位游戏区域，所有画面类型均支持 34 个内屏触区</output>
+<nav><label><input type="checkbox" id="showTouches" checked> 高亮内屏触区（含播出）</label>
+<label><input type="checkbox" id="guardHands" checked> 外拍手部防遮挡</label>
+<label><input type="checkbox" id="chartContactAssist" checked> 谱面融合触摸预测</label>
+<label><input type="checkbox" id="debugContacts" checked> 手部追踪诊断</label>
+<span>青色为触摸估计，紫色虚线为谱面融合预测，金色为局部反馈；诊断显示手型候选、释放去抖、GPU/CPU、低光补检与采集龄</span><output id="contactStatus"></output></nav>
+<output id="fieldEvents"></output>
+<p>定格后拖动框选，或依次点左上、右上、右下、左下。拖动角点可校正透视。选择下方已有标注可调整或删除。</p>
+<nav><button id="undoPoint">撤销一点</button><button id="newRegion">新建选区</button>
+<label><input type="checkbox" id="showRegions" checked> 显示已存区域</label>
+<label><input type="checkbox" id="showLiveRegions"> 在实况上检查位置</label>
+<output id="regionState"></output></nav>
+<p>青色数字表示谱面方向，黄色轮廓表示即将结算的内屏触区，绿色框表示外拍按键灯光。内录可用「反馈颜色」标注 A1、B2、C、C1、C2、D3、E4 等触区。判定线隐藏时，可选「内录」按画面中心估算，或定格后框住判定圆所在的正方形。</p>
+<nav><button id="setDirectBounds">将选区设为内录范围</button><button id="clearDirectBounds" hidden>取消固定范围</button></nav>
+<p><b>中央百分比（自动）</b> 支持累加、倒扣和等级差值。框住正负号、数字和小数点，排除百分号，留空读数即可自动识别。若识别有误，填入定格帧读数再保存以补充字形。切换中央模式会替换旧模板。</p>
+<canvas id="sampleFrame" width="800" height="450" hidden></canvas>
+<nav><select id="sampleKind" aria-label="模板类型"><option>中央百分比（自动）</option><option>中央目标差值（倒扣）</option><option>中央达成率（倒扣）</option><option>中央达成率（累加）</option><option>中央 DX 分（累加）</option><option>曲名与难度</option><option>开曲同步点</option><option>游玩画面</option><option>反馈颜色</option><option>CRITICAL PERFECT</option><option>PERFECT</option><option>GREAT</option><option>GOOD</option><option>MISS</option><option>FAST</option><option>LATE</option></select>
+<label>纠错读数（可选） <input id="centerValue" size="10" inputmode="decimal" placeholder="留空自动识别"></label>
+<label>目标等级 <select id="borderRank"><option value="">自动推断</option><option>S</option><option>S+</option><option>SS</option><option>SS+</option><option>SSS</option><option>SSS+</option></select></label>
+<label>分数延迟(ms) <input id="centerLag" type="number" value="0" step="1"></label>
+<label>判定键位 <input id="sampleKey" size="3" placeholder="可空"></label>
+<label>同步点谱面秒 <input id="anchorTime" type="number" step=".001" value="0"></label>
+<label>判定显示延迟(ms) <input id="displayLag" type="number" step="1" value="0"></label>
+<button id="saveSample">保存模板</button><button id="clearSamples">清除模板</button></nav>
+<nav><button id="exportProfile">导出机位</button><label class="file">导入机位<input id="importProfile" type="file" accept=".json,application/json"></label>
+<output id="profileState"></output></nav>
+<div id="sampleList"></div>
+<div><output id="readerStatus"></output> <output id="centerReading"></output> <output id="centerEstimate"></output></div>
+<div id="estimateFeed" aria-live="polite" aria-label="最近达成率估算"></div>
+<output id="visionState">等待视频源</output></details>
+<p id="status" role="status">示例数据已就绪。空格播放，Esc 退出播出视图。</p></div></main>
+<dialog id="replay"><div class="row"><h2 id="caption">失分回放</h2><canvas id="clipVerdict" width="180" height="40" aria-hidden="true"></canvas><button id="closeReplay">关闭</button></div><video id="clip" controls playsinline></video></dialog>
+<script src="slide-verdict.js?v=20261214-6"></script>
+<script src="simai.js?v=9"></script><script src="achievement.js?v=20261214-6"></script>
+<script src="recognition.js?v=20261214-4"></script>
+<script src="digit-model.js"></script><script src="numeric-ocr.js"></script><script src="center.js?v=20261214-6"></script><script src="reader.js"></script><script src="fingerprint.js?v=20261214-5"></script><script src="count-in.js?v=20261214-3"></script><script src="hud.js?v=20261214-3"></script>
+<script src="vision.js?v=20261214-6"></script>
+<script src="chart-match.js?v=20261216-7"></script><script src="music.js?v=20261214-5"></script>
+<script src="skin-model.js?v=20261216-8"></script><script src="playfield.js?v=20261216-8"></script>
+<script src="chart-contact.js?v=9"></script><script src="contacts.js?v=9"></script><script src="field-monitor.js?v=9"></script>
+<script src="annotations.js?v=20261214-6"></script>
+<script src="operator.js?v=20261214-6"></script><script src="stage.js?v=20261214-5"></script></body></html>
